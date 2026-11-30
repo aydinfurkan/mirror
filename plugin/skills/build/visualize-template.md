@@ -287,6 +287,11 @@ body.resizing #view { pointer-events: none; }
 .diff .dc { font: 14px var(--mono); white-space: pre-wrap; }
 .diff del { text-decoration: line-through; color: var(--removed); background: color-mix(in srgb, var(--removed) 9%, transparent); box-shadow: inset 3px 0 0 var(--removed); }
 .diff ins { text-decoration: none; background: color-mix(in srgb, var(--added) 13%, transparent); box-shadow: inset 3px 0 0 var(--added); }
+/* A changed line paired with its old line: only the changed words are marked. */
+.diff del.w { text-decoration: none; color: inherit; }
+.diff mark { color: inherit; border-radius: 3px; padding: 0 1px; }
+.diff del mark { text-decoration: line-through; color: var(--removed); background: color-mix(in srgb, var(--removed) 24%, transparent); }
+.diff ins mark { background: color-mix(in srgb, var(--added) 32%, transparent); }
 .empty, .empty-state { color: var(--muted); }
 .empty-state { padding: 40px; }
 /* Review comments */
@@ -549,38 +554,124 @@ body.review #comments { display: inline-flex; }
   }
 
   // Line diff of two texts as HTML: old lines in <del>, new lines in <ins>, same lines in <span>.
+  // An old line and the new line that replaced it are paired, and only the words that changed in
+  // them are marked, in <mark>.
   // ponytail: O(n*m) LCS table, fine for doc-sized texts; use Myers if docs grow to thousands of lines.
   function diffHtml(a, b) {
     a = String(a || '').split(/\r?\n/); b = String(b || '').split(/\r?\n/);
+    var n = a.length, m = b.length, ops = [], i, j, k, from;
+    var t = lcs(a, b);
+    for (i = 0, j = 0; i < n || j < m;) {
+      if (i < n && j < m && a[i] === b[j]) { ops.push({ tag: 'span', s: a[i] }); i++; j++; }
+      else if (j < m && (i === n || t[i][j + 1] >= t[i + 1][j])) ops.push({ tag: 'ins', s: b[j++] });
+      else ops.push({ tag: 'del', s: a[i++] });
+    }
+    // In each run of changed lines, show the old lines first, then the new ones.
+    for (i = 0; i < ops.length;) {
+      if (ops[i].tag === 'span') { i++; continue; }
+      var dels = [], inss = [];
+      for (j = i; j < ops.length && ops[j].tag !== 'span'; j++) (ops[j].tag === 'del' ? dels : inss).push(ops[j]);
+      // Pair each old line with the most alike new line after the last pair, when one is alike enough.
+      // ponytail: many lines on both sides would mean many word diffs; then pair the k-th with the k-th.
+      var many = dels.length * inss.length > 400;
+      for (k = 0, from = 0; k < dels.length; k++) {
+        var best = null, at = -1;
+        for (var q = many ? k : from; q < (many ? k + 1 : inss.length) && q < inss.length; q++) {
+          var r = wordDiff(dels[k], inss[q]);
+          if (r && (!best || r.score > best.score)) { best = r; at = q; }
+        }
+        if (best) { dels[k].w = best.a; inss[at].w = best.b; from = at + 1; }
+      }
+      ops.splice.apply(ops, [i, j - i].concat(dels, inss));
+      i = j;
+    }
+    var out = [], fence = false;
+    ops.forEach(function (o) {
+      var r = diffLine(o.s, fence, o.w);
+      if (/^\s*```/.test(o.s)) fence = !fence;
+      out.push('<' + o.tag + (o.w ? (r.cls ? r.cls.replace(/"$/, ' w"') : ' class="w"') : r.cls) + (r.style || '') + '>' + (r.html || ' ') + '</' + o.tag + '>');
+    });
+    return '<div class="diff">' + out.join('') + '</div>';
+  }
+
+  // The LCS length table of two lists: t[i][j] is the longest common part of a[i..] and b[j..].
+  function lcs(a, b) {
     var n = a.length, m = b.length, t = [], i, j;
     for (i = n; i >= 0; i--) {
       t[i] = [];
       for (j = m; j >= 0; j--) t[i][j] = i === n || j === m ? 0 : a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
     }
-    var out = [], fence = false;
-    function line(tag, s) {
-      var r = diffLine(s, fence);
-      if (/^\s*```/.test(s)) fence = !fence;
-      out.push('<' + tag + r.cls + '>' + (r.html || ' ') + '</' + tag + '>');
+    return t;
+  }
+
+  // Word diff of an old line and a new line. When enough of the line stayed, returns `a` and `b`:
+  // the two texts with the changed words between \uE000 and \uE001, and `score`: the part that
+  // stayed, 0 to 1. The markdown marker at the start of a line (indent, `#`, `-`, `1.`, `|`) is
+  // left out, so the line keeps its shape. A word is a code span, a name like `order.paid` or
+  // `items[].id`, a run of spaces, or one other character.
+  var WORD = /`[^`]*`|\s+|[\w\u00C0-\uFFFF]+(?:(?:[.\/:-]|\[\]\.?)[\w\u00C0-\uFFFF]+)*|[^\s\w\u00C0-\uFFFF]/g;
+  var LEAD = /^\s*(?:#{1,6}\s+|(?:[-*]|\d+\.)\s+|\|)?/;
+  function wordDiff(d, n) {
+    var pa = LEAD.exec(d.s)[0], pb = LEAD.exec(n.s)[0];
+    var a = d.s.slice(pa.length).match(WORD) || [], b = n.s.slice(pb.length).match(WORD) || [];
+    if (!a.length || !b.length || a.length * b.length > 40000) return null;
+    var t = lcs(a, b), i = 0, j = 0, x = [], y = [], same = 0, size = 0;
+    while (i < a.length || j < b.length) {
+      if (i < a.length && j < b.length && a[i] === b[j]) { x.push([a[i], 0]); y.push([b[j], 0]); if (/\S/.test(a[i])) same += a[i].length; i++; j++; }
+      else if (j < b.length && (i === a.length || t[i][j + 1] >= t[i + 1][j])) y.push([b[j++], 1]);
+      else x.push([a[i++], 1]);
     }
-    for (i = 0, j = 0; i < n || j < m;) {
-      if (i < n && j < m && a[i] === b[j]) { line('span', a[i]); i++; j++; }
-      else if (j < m && (i === n || t[i][j + 1] >= t[i + 1][j])) line('ins', b[j++]);
-      else line('del', a[i++]);
+    a.concat(b).forEach(function (w) { if (/\S/.test(w)) size += w.length; });
+    // Mostly rewritten: show the whole lines as changed, not a scatter of marks.
+    if (!size || same * 2 / size < 0.4) return null;
+    return { a: pa + marked(x), b: pb + marked(y), score: same * 2 / size };
+  }
+
+  // Words joined, a run of changed words between \uE000 and \uE001. A space between two changed
+  // words is in the run; a space at its edge is not.
+  function marked(ws) {
+    for (var k = 0; k < ws.length; k++) {
+      if (ws[k][1] || !/^\s+$/.test(ws[k][0])) continue;
+      var p = k - 1, q = k + 1;
+      while (q < ws.length && /^\s+$/.test(ws[q][0])) q++;
+      if (p >= 0 && q < ws.length && ws[p][1] && ws[q][1]) ws[k][1] = 1;
     }
-    return '<div class="diff">' + out.join('') + '</div>';
+    var out = '', on = false;
+    ws.forEach(function (w, k) {
+      var ch = w[1] && !(/^\s+$/.test(w[0]) && (!ws[k - 1] || !ws[k - 1][1] || !ws[k + 1] || !ws[k + 1][1]));
+      if (ch && !on) { out += '\uE000'; on = true; }
+      if (!ch && on) { out += '\uE001'; on = false; }
+      out += w[0];
+    });
+    return out + (on ? '\uE001' : '');
+  }
+
+  // HTML with \uE000 and \uE001 turned into <mark> and </mark>. A mark never crosses a tag: it
+  // closes before the tag and opens again after it. Inside a tag the two characters are dropped.
+  function marks(html) {
+    var on = false;
+    return html.split(/(<[^>]*>)/).map(function (part, k) {
+      if (k % 2) {
+        if (/\uE000/.test(part)) on = true;
+        if (/\uE001/.test(part)) on = part.lastIndexOf('\uE000') > part.lastIndexOf('\uE001');
+        return part.replace(/[\uE000\uE001]/g, '');
+      }
+      var s = (on ? '<mark>' : '') + part.replace(/[\uE000\uE001]/g, function (c) { on = c === '\uE000'; return on ? '<mark>' : '</mark>'; });
+      return on ? s + '</mark>' : s;
+    }).join('').replace(/<mark><\/mark>/g, '');
   }
 
   // One markdown line of a diff as HTML: a heading, a list item, a code or table line, or text.
-  function diffLine(s, fence) {
-    var m;
-    if (fence || /^\s*(```|\|)/.test(s)) return { cls: ' class="dc"', html: esc(s) };
-    if ((m = /^#{1,6}\s+(.*)$/.exec(s))) return { cls: ' class="dh"', html: inline(m[1]) };
+  // `w`, when given, is the same line with its changed words marked (see wordDiff).
+  function diffLine(s, fence, w) {
+    var m, v = w === undefined ? s : w;
+    if (fence || /^\s*(```|\|)/.test(s)) return { cls: ' class="dc"', html: marks(esc(v)) };
+    if ((m = /^#{1,6}\s+(.*)$/.exec(s))) return { cls: ' class="dh"', html: marks(inline(v.slice(s.length - m[1].length))) };
     if ((m = /^(\s*)([-*]|\d+\.)\s+(.*)$/.exec(s))) {
-      return { cls: ' class="dl" style="--ind:' + Math.floor(m[1].length / 2) + '"',
-        html: '<i>' + (/\d/.test(m[2]) ? esc(m[2]) : '•') + '</i>' + inline(m[3]) };
+      return { cls: ' class="dl"', style: ' style="--ind:' + Math.floor(m[1].length / 2) + '"',
+        html: '<i>' + (/\d/.test(m[2]) ? esc(m[2]) : '•') + '</i>' + marks(inline(v.slice(s.length - m[3].length))) };
     }
-    return { cls: '', html: inline(s) };
+    return { cls: '', html: marks(inline(v)) };
   }
 
   // The text of a part. `input` and `output` come from `flow.md`. Older data has no `input`,
