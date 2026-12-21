@@ -1,3 +1,9 @@
+# Mirror workflow
+
+The GitHub workflow that the mirror:github skill writes to `.github/workflows/mirror.yml`: the text
+between the ```` ```yaml ```` line and the last ```` ``` ```` line.
+
+```yaml
 name: Mirror
 
 on:
@@ -48,3 +54,4 @@ jobs:
           MIRROR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           MIRROR_PR: ${{ github.event.pull_request.number }}
         run: node .github/mirror/review-page.mjs comment
+```
