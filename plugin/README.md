@@ -78,4 +78,4 @@ reaches each repo at once.
 
 ## License
 
-MIT. See `LICENSE`.
+MIT. See `LICENSE.md`.

@@ -17,7 +17,9 @@ for a private repository, and needs no setup on GitHub.
 2. Find the targets at the root of the git repository: `.github/workflows/mirror.yml` and
    `.github/mirror/review-page.mjs`.
    - If either file exists, stop. Ask the user to select one option: Overwrite or Keep.
-3. Copy `workflow.yml` of this skill to `.github/workflows/mirror.yml`.
+3. Write the workflow to `.github/workflows/mirror.yml`: the `yaml` block of `workflow.md` of
+   this skill. Copy it with a shell command, not by hand:
+   `sed -e '1,/^```yaml$/d' -e '/^```$/,$d' <skill base directory>/workflow.md > <target path>`.
    - If `.mirror/` is not at the root of the git repository, set `MIRROR_DIR` to the
      repository-relative path of `.mirror/`, and change the `paths` filter to the same path.
      Example: for `app/.mirror`, use `MIRROR_DIR: app/.mirror` and the filter `app/.mirror/**`.
