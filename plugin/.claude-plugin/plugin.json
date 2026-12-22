@@ -1,6 +1,6 @@
 {
   "name": "mirror",
-  "version": "0.13.6",
+  "version": "0.13.7",
   "description": "A mirror of your code: a living map of every flow and page. Claude updates the mirror first, you approve, then the code follows.",
   "author": {
     "name": "Furkan Aydın"
@@ -8,7 +8,6 @@
   "homepage": "https://github.com/aydinfurkan/mirror",
   "repository": "https://github.com/aydinfurkan/mirror",
   "license": "MIT",
-  "icon": "./.claude-plugin/icon.png",
   "keywords": [
     "documentation",
     "architecture",
