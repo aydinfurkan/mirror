@@ -1,6 +1,6 @@
 ---
 name: build
-description: Build .mirror/visualize.html, or a review page in .mirror/features/, from the files in .mirror/xsrc/ and open it. Use when the user asks to build, rebuild or redraw the Mirror viewer, and when the mirror:change skill asks for a page.
+description: Build .mirror/visualize.html, or a review page in .mirror/features/, from the files in .mirror/xsrc/. Use when the user asks to build, rebuild or redraw the Mirror viewer, and when the mirror:change skill asks for a page.
 ---
 
 # Mirror build

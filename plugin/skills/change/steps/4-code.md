@@ -1,6 +1,6 @@
 # Code
 
-If the superpowers skills are installed, ask the user if you can use them in this step. If
+If the superpowers skills are available, ask the user if you can use them in this step. If
 the user says yes, use `test-driven-development` for steps 1 and 2, `systematic-debugging`
 for a fix, and `verification-before-completion` for steps 4 and 6. Do not use
 `brainstorming`: the approved review is the design.

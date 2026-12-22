@@ -3,7 +3,7 @@
 1. If no rule is in the group "Without a test", go to `4-report.md`.
 2. Show the user the number of rules without a test, for each flow or page. Ask if you can
    write the tests. If the user says no, go to `4-report.md`.
-3. If the superpowers skills are installed, ask the user if you can use them. If the user
+3. If the superpowers skills are available, ask the user if you can use them. If the user
    says yes, use `test-driven-development` for steps 4 and 5.
 4. For each rule without a test, write one test.
    - Use the test framework and the style of the tests of the project.
