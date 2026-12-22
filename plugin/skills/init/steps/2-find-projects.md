@@ -3,10 +3,6 @@
 1. Read each manifest in the repository: each package, build, workspace or container file of
    any language.
 
-   Examples are `package.json`, `app.json`, `pnpm-workspace.yaml`, `go.mod`, `pyproject.toml`,
-   `*.csproj`, `Cargo.toml`, `pom.xml`, `build.gradle`, `Gemfile`, `composer.json` and
-   `Dockerfile`.
-
 2. Give each project a short kebab-case id, a `root` (repository-relative), and one `kind`:
    - `backend`: it serves HTTP, GraphQL or RPC.
    - `worker`: it runs a process from `main` or on a schedule. A CLI tool is a `worker`.
@@ -32,8 +28,8 @@
 4. Find the external systems.
    - Look for databases, queues and topics, caches, file storage, and APIs outside the
      repository.
-   - Read the DB and queue clients and the SDKs in the manifests, the env files,
-     `docker-compose.yml` and the config files.
+   - Read the DB and queue clients and the SDKs in the manifests, the environment
+     files, the container files and the config files.
    - Give each one an id and a kind with "config.json" in `layout.md` of `mirror:formats`.
 
 5. Show the result to the user.
