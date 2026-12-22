@@ -368,8 +368,8 @@ body.review #comments { display: inline-flex; }
 
   function inline(s) {
     return esc(s)
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/`([^`]+)`/g, function (m, t) { return '<code>' + t + '</code>'; })
+      .replace(/\*\*([^*]+)\*\*/g, function (m, t) { return '<strong>' + t + '</strong>'; })
       // A link: an https link opens in a new tab. Other links show only their text.
       .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, text, url) {
         return /^https:\/\//.test(url) ? '<a href="' + url + '" target="_blank" rel="noopener">' + text + '</a>' : text;
@@ -403,10 +403,15 @@ body.review #comments { display: inline-flex; }
     return m ? '<strong class="bk">' + inline(m[1]) + ':</strong> ' + inline(m[2]) : inline(s);
   }
 
+  // A button that opens a flow or page of the mirror.
+  function callButton(id, mark) {
+    return '<button type="button" class="call" data-goto="' + id + '" title="Open ' + id + '">' + id + mark + '</button>';
+  }
+
   // A header line like `**Relates to:** `api/get-order``, as a chip. Each flow or page in it
   // is a button that opens it.
   function chipLine(name, value) {
-    var v = inline(value).replace(/<code>([a-z0-9_-]+\/[a-z0-9_.-]+)<\/code>/gi, '<button type="button" class="call" data-goto="$1" title="Open $1">$1</button>');
+    var v = inline(value).replace(/<code>([a-z0-9_-]+\/[a-z0-9_.-]+)<\/code>/gi, function (m, id) { return callButton(id, ''); });
     return '<span class="mchip"><b>' + inline(name) + '</b> ' + v + '</span>';
   }
 
@@ -535,7 +540,7 @@ body.review #comments { display: inline-flex; }
       var m = /^(Call|Then|Fail):\s*(.*)$/.exec(x);
       var h = m ? inline(m[2]) : inline(x);
       // A call to a flow of the mirror (`project/flow`) links to that flow.
-      if (m && m[1] === 'Call') h = h.replace(/^<code>([a-z0-9_-]+\/[a-z0-9_.-]+)<\/code>/i, '<button type="button" class="call" data-goto="$1" title="Open $1">$1 \u2197</button>');
+      if (m && m[1] === 'Call') h = h.replace(/^<code>([a-z0-9_-]+\/[a-z0-9_.-]+)<\/code>/i, function (m, id) { return callButton(id, ' \u2197'); });
       return '<li>' + (m ? '<span class="meta">' + m[1] + '</span> ' + h : h) + '</li>';
     }).join('') + '</ul>' : '';
   }
